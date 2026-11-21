@@ -1,6 +1,5 @@
 // Runs Stockfish in a background thread (a Web Worker) and talks to it using UCI,
 // the plain-text protocol every chess engine understands.
-import type { EngineKind } from '../store/settingsStore.ts'
 
 export type EngineLine = {
   multipv: number // 1 = best line, 2 = second best, ...
@@ -10,11 +9,9 @@ export type EngineLine = {
   pv: string[] // the line itself, in UCI moves like "e2e4"
 }
 
-/** Both are single-threaded builds, so they run on any host without special server headers. */
-const ENGINE_FILES: Record<EngineKind, string> = {
-  lite: 'stockfish/stockfish-19-lite-single.js', // ~1.8 MB: small neural network
-  full: 'stockfish/stockfish-19-single.js', // ~95 MB: full-size network, noticeably stronger
-}
+/** The lite build: ~1.8 MB with a small neural network, and single-threaded, so it runs on any host
+ *  without special server headers. (The full ~95 MB build was dropped to keep downloads small.) */
+const ENGINE_FILE = 'stockfish/stockfish-19-lite-single.js'
 const SEARCH_DEPTH = 20
 const LINE_COUNT = 3
 
@@ -32,9 +29,9 @@ export class StockfishEngine {
   private lines = new Map<number, EngineLine>()
   private events: EngineEvents
 
-  constructor(kind: EngineKind, events: EngineEvents) {
+  constructor(events: EngineEvents) {
     this.events = events
-    this.worker = new Worker(`${import.meta.env.BASE_URL}${ENGINE_FILES[kind]}`)
+    this.worker = new Worker(`${import.meta.env.BASE_URL}${ENGINE_FILE}`)
     this.worker.onmessage = (e: MessageEvent<string>) => this.handleLine(e.data)
     this.worker.onerror = () => events.onError() // e.g. the file couldn't load, or ran out of memory
     this.send('uci')

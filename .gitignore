@@ -12,5 +12,3 @@ dist/
 # Intermediate model export (rebuilt by `npm run model:export`)
 design/*.raw.glb
 
-# Full-strength Stockfish (~95 MB): copied from node_modules by scripts/copy-engine.mjs
-public/stockfish/stockfish-19-single.*

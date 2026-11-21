@@ -4,17 +4,9 @@ import { persist } from 'zustand/middleware'
 import { isTouchDevice } from '../lib/device.ts'
 import type { ThemeId } from '../themes/themes.ts'
 
-export type EngineKind = 'lite' | 'full'
-
 type SettingsState = {
   soundOn: boolean
   toggleSound: () => void
-  /** Which Stockfish to run: 'lite' (small, fast to load) or 'full' (stronger, ~95 MB). */
-  engine: EngineKind
-  setEngine: (engine: EngineKind) => void
-  /** True once the full engine has loaded here, so the "downloading ~95 MB" notice only shows the first time. */
-  fullEngineLoaded: boolean
-  markFullEngineLoaded: () => void
   /** Board and piece colours (see src/themes/themes.json). */
   theme: ThemeId
   setTheme: (theme: ThemeId) => void
@@ -33,10 +25,6 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       soundOn: true,
       toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
-      engine: 'lite',
-      setEngine: (engine) => set({ engine }),
-      fullEngineLoaded: false,
-      markFullEngineLoaded: () => set({ fullEngineLoaded: true }),
       theme: 'slate',
       setTheme: (theme) => set({ theme }),
       bloom: true,
