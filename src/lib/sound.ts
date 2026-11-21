@@ -2,7 +2,8 @@
 //
 // Built for the lowest possible delay:
 //  - all files are downloaded and decoded as soon as this module loads, not on the first move
-//  - the audio engine is "unlocked" on the very first press anywhere on the page
+//  - the audio engine is "unlocked" on the very first press anywhere on the page, and repaired on
+//    any later press if the system paused or broke it
 //  - playSound() is synchronous: no waiting, the sound starts in the same instant it's called
 
 const SOUNDS = {
@@ -18,29 +19,73 @@ const SOUNDS = {
 type SoundName = keyof typeof SOUNDS
 
 // latencyHint 0 asks for the smallest audio buffer the device supports: the least output delay.
-const ctx = new AudioContext({ latencyHint: 0 })
+function makeContext() {
+  const context = new AudioContext({ latencyHint: 0 })
+  // Pausing and resuming legitimately stops the clock, so start the stuck-clock check afresh.
+  context.onstatechange = () => (lastClock = { audio: -1, wall: 0 })
+  return context
+}
+// A running context's clock always moves forward; if it hasn't moved in half a second, it's stuck.
+let lastClock = { audio: -1, wall: 0 }
+let ctx = makeContext()
 const buffers = new Map<SoundName, AudioBuffer>()
 
-for (const name of Object.keys(SOUNDS) as SoundName[]) {
-  fetch(`${import.meta.env.BASE_URL}${SOUNDS[name].file}`)
-    .then((res) => res.arrayBuffer())
-    .then((data) => ctx.decodeAudioData(data))
-    .then((buffer) => buffers.set(name, buffer))
-    .catch(() => {}) // a missing sound should never break the board
+// Download and decode every sound. Run again later for any that failed (e.g. a dropped connection),
+// so a missing sound comes back without a reload. Decoded sounds work in any audio context.
+const loading = new Set<SoundName>()
+function loadMissing() {
+  for (const name of Object.keys(SOUNDS) as SoundName[]) {
+    if (buffers.has(name) || loading.has(name)) continue
+    loading.add(name)
+    fetch(`${import.meta.env.BASE_URL}${SOUNDS[name].file}`)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(res.statusText))))
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => buffers.set(name, buffer))
+      .catch(() => {}) // a missing sound should never break the board
+      .finally(() => loading.delete(name))
+  }
 }
+loadMissing()
 
-// Browsers keep audio paused until the user interacts, and each browser accepts different events
-// as that interaction (Chrome: a press; Safari, iPhone and iPad: a click, release or finished touch).
-// Listening for all of them wakes the audio on the first one the browser accepts.
 // iPhone/iPad: treat this page's sounds like media playback, so the ring/silent switch doesn't mute
 // them (Safari 17+; other browsers don't have this and skip it).
 const audioSession = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
 if (audioSession) audioSession.type = 'playback'
 
+// Audio can stop working while the page is open: the browser pauses it when the tab is hidden, the
+// phone is locked or the laptop sleeps, and Safari and phones sometimes leave it stuck afterwards
+// ("interrupted", or "running" with a clock that no longer moves). Changing headphones or speakers
+// can do the same. A stuck audio context never recovers, so we replace it with a fresh one.
 let warmedUp = false
-const unlock = () => {
-  if (ctx.state !== 'running') void ctx.resume().catch(() => {})
-  // iOS only fully unlocks audio once a sound has started inside a tap: play one silent sample.
+let outputChanged = false
+let lastGestureAt = -Infinity
+navigator.mediaDevices?.addEventListener?.('devicechange', () => (outputChanged = true))
+
+function replaceContext() {
+  void ctx.close().catch(() => {})
+  ctx = makeContext()
+  warmedUp = false
+  outputChanged = false
+}
+
+function clockStuck() {
+  const now = performance.now()
+  const stuck = ctx.currentTime === lastClock.audio && now - lastClock.wall > 500
+  if (ctx.currentTime !== lastClock.audio) lastClock = { audio: ctx.currentTime, wall: now }
+  return stuck
+}
+
+/** Browsers keep audio paused until the user interacts. Called on every press, tap and key, so the
+ *  audio wakes on the first one (and wakes again after the system pauses it). */
+function unlock() {
+  lastGestureAt = performance.now()
+  loadMissing()
+  if (outputChanged || ctx.state === 'closed' || (ctx.state === 'running' && clockStuck())) replaceContext()
+  if (ctx.state !== 'running') {
+    warmedUp = false
+    void wake()
+  }
+  // iOS only unlocks audio once a sound has started inside a tap: play one silent sample.
   if (!warmedUp) {
     warmedUp = true
     const silence = ctx.createBufferSource()
@@ -49,21 +94,47 @@ const unlock = () => {
     silence.start()
   }
 }
+// Each browser accepts different events as "the user interacted" (Chrome: a press; Safari, iPhone
+// and iPad: a click, release or finished touch), so listen for all of them.
 for (const event of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchend', 'click', 'keydown'] as const) {
   window.addEventListener(event, unlock, { capture: true, passive: true })
+}
+
+/** Gets the audio running. If it doesn't resume quickly (a stuck context), starts a fresh one. */
+let waking: Promise<boolean> | null = null
+function wake(): Promise<boolean> {
+  if (ctx.state === 'running') return Promise.resolve(true)
+  if (waking) return waking
+  const attempt = ctx
+  const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 300))
+  const resumed = attempt.resume().then(
+    () => true,
+    () => false,
+  )
+  waking = Promise.race([resumed, timeout]).then((ok) => {
+    waking = null
+    if (ok && attempt.state === 'running') return true
+    if (attempt !== ctx) return ctx.state === 'running'
+    // Before the first tap the browser blocks audio on purpose: wait for one rather than replacing.
+    if (performance.now() - lastGestureAt > 1000) return false
+    // Stuck. We're still within the user's tap, so a fresh context is allowed to start straight away.
+    replaceContext()
+    return ctx.resume().then(
+      () => ctx.state === 'running',
+      () => false,
+    )
+  })
+  return waking
 }
 
 export function playSound(name: SoundName) {
   // If the capture sound is missing, fall back to the normal move sound.
   const buffer = buffers.get(name) ?? (name === 'capture' ? buffers.get('move') : undefined)
-  if (!buffer) return
-  if (ctx.state === 'running') return start(name, buffer)
+  if (!buffer) return void loadMissing()
+  if (ctx.state === 'running' && !clockStuck()) return start(name, buffer)
   // Audio is still waking up (or was paused by the system): play as soon as it's running,
   // rather than starting the sound into silence.
-  ctx.resume().then(
-    () => start(name, buffer),
-    () => {},
-  )
+  void wake().then((ok) => ok && start(name, buffer))
 }
 
 function start(name: SoundName, buffer: AudioBuffer) {
