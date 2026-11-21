@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Color theme: change these to restyle the whole app. */
+@theme {
+  --color-bg: #161512;
+  --color-panel: #262421;
+  --color-panel-hover: #302e2b;
+  --color-line: #3a3835;
+  --color-text: #e8e6e3;
+  --color-muted: #9a9894;
+  --color-accent: #7fa650;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

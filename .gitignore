@@ -3,3 +3,8 @@ dist/
 .env
 .DS_Store
 *.blend1
+*.log
+*.local
+.vscode/*
+!.vscode/extensions.json
+.idea
