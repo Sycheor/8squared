@@ -17,15 +17,31 @@ export function boardSurface(theme: Theme, size = 2048): HTMLCanvasElement {
   return canvas
 }
 
-/** A smaller copy as an image URL, for the 2D board's CSS background. Cached. */
+/** A smaller copy as an image URL, for the 2D board's CSS background. Cached.
+ *
+ *  It's a short "blob:" link to the image in memory, not the image itself written out as text (a
+ *  "data:" URL). Safari can't save WebP, so it falls back to PNG, and the textured boards (marble,
+ *  walnut) come out over 1 MB of text. That text would sit in a CSS variable that every element on
+ *  the page inherits, and Safari then struggles badly enough that other images stop loading. */
 const urlCache = new Map<string, string>()
 export function boardSurfaceUrl(theme: Theme): string {
   let url = urlCache.get(theme.id)
   if (!url) {
-    url = boardSurface(theme, 1024).toDataURL('image/webp', 0.92)
+    url = toObjectUrl(boardSurface(theme, 1024).toDataURL('image/webp', 0.92))
     urlCache.set(theme.id, url)
   }
   return url
+}
+
+/** Turns a "data:" URL into a "blob:" URL, straight away (no waiting, unlike canvas.toBlob), so a
+ *  theme switch still applies in the same instant and the crossfade captures it. */
+function toObjectUrl(dataUrl: string): string {
+  const comma = dataUrl.indexOf(',')
+  const type = dataUrl.slice(5, dataUrl.indexOf(';')) // "data:image/png;base64,..." → "image/png"
+  const binary = atob(dataUrl.slice(comma + 1))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return URL.createObjectURL(new Blob([bytes], { type }))
 }
 
 function paint(theme: Theme, size: number): HTMLCanvasElement {
