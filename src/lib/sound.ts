@@ -32,8 +32,22 @@ for (const name of Object.keys(SOUNDS) as SoundName[]) {
 // Browsers keep audio paused until the user interacts, and each browser accepts different events
 // as that interaction (Chrome: a press; Safari, iPhone and iPad: a click, release or finished touch).
 // Listening for all of them wakes the audio on the first one the browser accepts.
+// iPhone/iPad: treat this page's sounds like media playback, so the ring/silent switch doesn't mute
+// them (Safari 17+; other browsers don't have this and skip it).
+const audioSession = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+if (audioSession) audioSession.type = 'playback'
+
+let warmedUp = false
 const unlock = () => {
   if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+  // iOS only fully unlocks audio once a sound has started inside a tap: play one silent sample.
+  if (!warmedUp) {
+    warmedUp = true
+    const silence = ctx.createBufferSource()
+    silence.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+    silence.connect(ctx.destination)
+    silence.start()
+  }
 }
 for (const event of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchend', 'click', 'keydown'] as const) {
   window.addEventListener(event, unlock, { capture: true, passive: true })

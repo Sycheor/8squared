@@ -5,6 +5,7 @@ import { branchStart, isMainLine, moveLabel, ROOT, subtreeIds, type MoveNode } f
 import { stepBack, stepForward } from '../lib/moveSounds.ts'
 import { useGameStore } from '../store/gameStore.ts'
 import ConfirmPanel, { type ConfirmRequest } from './ConfirmPanel.tsx'
+import { BackIcon, EndIcon, FlipIcon, ForwardIcon, NewGameIcon, StartIcon } from './icons.tsx'
 
 export default function MoveList() {
   const { tree, currentId, goTo } = useGameStore()
@@ -128,25 +129,25 @@ function Controls({ ask }: { ask: (request: ConfirmRequest) => void }) {
   const atStart = currentId === ROOT
   const atEnd = tree[currentId].children.length === 0
   const empty = tree[ROOT].children.length === 0
-  const cls = 'flex-1 rounded py-2 text-lg hover:bg-panel-hover disabled:opacity-30'
+  const cls = 'flex flex-1 items-center justify-center rounded py-2 hover:bg-panel-hover disabled:opacity-30'
 
   return (
     <nav className="flex border-t border-line px-1">
       <button className={cls} onClick={goToStart} disabled={atStart} title="Start (↑)">
-        ⏮
+        <StartIcon />
       </button>
       {/* Back / forward stay clickable at the ends (just dimmed): there they play the "edge" sound. */}
       <button className={`${cls} ${atStart ? 'opacity-30' : ''}`} onClick={stepBack} title="Back (←)">
-        ◀
+        <BackIcon />
       </button>
       <button className={`${cls} ${atEnd ? 'opacity-30' : ''}`} onClick={stepForward} title="Forward (→)">
-        ▶
+        <ForwardIcon />
       </button>
       <button className={cls} onClick={goToEnd} disabled={atEnd} title="End of line (↓)">
-        ⏭
+        <EndIcon />
       </button>
       <button className={cls} onClick={flip} title="Flip board (f)">
-        ⇅
+        <FlipIcon />
       </button>
       <button
         className={cls}
@@ -160,7 +161,7 @@ function Controls({ ask }: { ask: (request: ConfirmRequest) => void }) {
           })
         }
       >
-        ↺
+        <NewGameIcon />
       </button>
     </nav>
   )

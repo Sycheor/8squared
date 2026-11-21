@@ -14,6 +14,7 @@ import SettingsMenu from '../components/SettingsMenu.tsx'
 import { useGameStore } from '../store/gameStore.ts'
 import { useTheme } from '../themes/applyTheme.ts'
 import AnalysisPage from './AnalysisPage.tsx'
+import { NewGameIcon } from '../components/icons.tsx'
 
 // The 3D code (Three.js) is a big download, so it loads separately: the menu panel appears
 // straight away and the board fades in when it's ready.
@@ -42,6 +43,16 @@ export default function MainScreen() {
   }
   const showMenu = onMenu || phase !== 'menu'
   const evalBar3d = useSettingsStore((s) => s.evalBar3d)
+  useEffect(() => {
+    if (!showMenu) return
+    const root = document.documentElement.style
+    root.overflow = 'hidden' // the menu screen never scrolls
+    root.overscrollBehavior = 'none' // no rubber-band bounce or pull-to-refresh either
+    return () => {
+      root.overflow = ''
+      root.overscrollBehavior = ''
+    }
+  }, [showMenu])
   useMoveSounds()
 
   // The 3D scene stays loaded once it has been shown (paused while you're on the 2D board), so
@@ -209,6 +220,9 @@ function MenuOverlay(props: OverlayProps) {
   const lastMove = useGameStore((s) => (s.pending ?? s.tree[s.currentId]).uci) || undefined
   const theme = useTheme()
   const isDesktop = useMediaQuery('(min-width: 768px)') // Tailwind's md: breakpoint
+  // Phones: the 3D board fills the screen and the menu is a sheet that slides up from an arrow tab.
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const hidePanel = leaving || (!isDesktop && !sheetOpen)
   const [logoReady, setLogoReady] = useState(false)
   const onLogoReady = () => setLogoReady(true)
   // The loading screen fades away once the 3D board and the logo have both drawn their first frame.
@@ -225,10 +239,12 @@ function MenuOverlay(props: OverlayProps) {
     const measure = () => {
       // offset* ignore the slide-in/out transform, so this is where the panel sits when shown.
       const isSidePanel = panel.offsetHeight >= window.innerHeight * 0.9
+      // Phones: when the sheet is closed, only the arrow tab (~64 px) covers the bottom of the board.
+      const sheetHeight = window.innerHeight - panel.offsetTop
       setInsets(
         isSidePanel
           ? { left: panel.offsetLeft + panel.offsetWidth, bottom: 0 }
-          : { left: 0, bottom: window.innerHeight - panel.offsetTop },
+          : { left: 0, bottom: sheetOpen ? sheetHeight : 64 },
       )
     }
     measure()
@@ -239,7 +255,22 @@ function MenuOverlay(props: OverlayProps) {
       observer.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [])
+  }, [sheetOpen])
+
+  const chevron = (direction: 'up' | 'down') => (
+    <svg
+      viewBox="0 0 16 16"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={direction === 'up' ? 'M3.5 10 8 5.5 12.5 10' : 'M3.5 6 8 10.5 12.5 6'} />
+    </svg>
+  )
 
   return (
     <div
@@ -283,9 +314,20 @@ function MenuOverlay(props: OverlayProps) {
       <nav
         ref={panelRef}
         className={`absolute inset-x-0 bottom-0 flex flex-col gap-5 rounded-t-2xl bg-panel/90 px-5 pt-5 pb-6 text-center backdrop-blur-md transition-transform duration-500 ease-in-out md:inset-y-0 md:right-auto md:left-0 md:grid md:w-80 md:grid-cols-[minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-0 md:rounded-none md:px-8 md:py-6 ${
-          leaving ? 'translate-y-full md:translate-x-[-100%] md:translate-y-0' : ''
+          hidePanel ? 'translate-y-full md:translate-x-[-100%] md:translate-y-0' : ''
         }`}
       >
+        {/* Phones: an arrow at the top of the sheet slides it back down. */}
+        {!isDesktop && (
+          <button
+            onClick={() => setSheetOpen(false)}
+            aria-label="Hide the menu"
+            className="-mt-3 -mb-2 self-center rounded-full px-4 py-1 text-muted hover:text-text"
+          >
+            {chevron('down')}
+          </button>
+        )}
+
         {/* Settings sit in the panel's corner, so the logo and title can be truly centred. */}
         <div className="absolute top-3 right-3">
           <SettingsMenu />
@@ -306,14 +348,16 @@ function MenuOverlay(props: OverlayProps) {
         )}
 
         <div className="flex flex-col gap-5">
-          <h1 className="flex items-center justify-center gap-2 text-4xl font-bold tracking-tight md:text-5xl">
-            {!isDesktop && (
-              <Suspense fallback={<span className="block h-16 w-16 shrink-0" />}>
-                <Logo3D paused={!visible} onReady={onLogoReady} className="h-16 w-16 shrink-0" />
+          {/* Phones: just the 3D logo, in the sheet's top-left corner (the gear is top-right); the
+              name stays in the heading for screen readers. Desktop: the name, under the big logo. */}
+          {!isDesktop && (
+            <div className="absolute top-2 left-3">
+              <Suspense fallback={<span className="block h-14 w-14" />}>
+                <Logo3D paused={!visible} onReady={onLogoReady} className="h-14 w-14" />
               </Suspense>
-            )}
-            8squared
-          </h1>
+            </div>
+          )}
+          <h1 className={isDesktop ? 'text-center text-5xl font-bold tracking-tight' : 'sr-only'}>8squared</h1>
 
           {/* Which side you see the board from: sets the camera, the engraving, the pieces and the 2D board. */}
           <div role="radiogroup" aria-label="Play as" className="flex items-center justify-center gap-3 text-sm">
@@ -367,16 +411,29 @@ function MenuOverlay(props: OverlayProps) {
           {hasMoves && (
             <button
               onClick={reset}
-              className="self-center rounded px-2 py-1 text-sm hover:bg-panel-hover"
+              className="flex items-center gap-1.5 self-center rounded px-2 py-1 text-sm hover:bg-panel-hover"
               title="Back to the starting position"
             >
-              ↺ Reset board
+              <NewGameIcon />
+              Reset board
             </button>
           )}
         </div>
 
         {isDesktop && <div aria-hidden />}
       </nav>
+
+      {/* Phones: with the sheet closed, an arrow tab at the bottom brings the menu up. */}
+      {!isDesktop && !sheetOpen && !leaving && (
+        <button
+          onClick={() => setSheetOpen(true)}
+          aria-label="Show the menu"
+          className="absolute bottom-[max(16px,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-panel/90 px-5 py-2.5 text-sm font-semibold shadow-lg backdrop-blur-md"
+        >
+          {chevron('up')}
+          Menu
+        </button>
+      )}
     </div>
   )
 }

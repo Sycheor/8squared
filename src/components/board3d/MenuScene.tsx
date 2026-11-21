@@ -7,7 +7,6 @@ import type { BloomEffect } from 'postprocessing'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { playSound } from '../../lib/sound.ts'
-import { smoothly } from '../../lib/transition.ts'
 import { useSettingsStore } from '../../store/settingsStore.ts'
 import { useTheme } from '../../themes/applyTheme.ts'
 import ChessSet3D, { type Orbit, type SetAnimation } from './ChessSet3D.tsx'
@@ -99,6 +98,7 @@ function Scene(props: Props) {
   const keyLight = useRef<THREE.DirectionalLight>(null)
   const fillLight = useRef<THREE.HemisphereLight>(null)
   const shownZoom = useRef(1) // eases towards orbit.zoom, so scrolling zooms smoothly
+  const shownInsets = useRef({ ...insets }) // eases towards insets, so the board glides when a panel moves
   const rimLight = useRef<THREE.DirectionalLight>(null)
   const bloom = useRef<BloomEffect>(null)
   const reducedMotion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -106,8 +106,8 @@ function Scene(props: Props) {
   const settings = useSettingsStore()
   const { gl, setDpr } = useThree()
 
-  // Auto quality. The settings say which effects you want; this steps down from there when the
-  // frame rate drops, and back up when there's room:
+  // Auto quality. The settings say which effects you want; this steps down from there if the frame
+  // rate drops, and stays there:
   //   0 = everything on · 1 = no reflections · 2 = no glow either · 3 = also lower resolution
   const [level, setLevel] = useState(0)
   const reflections = settings.reflections && level < 1
@@ -198,7 +198,16 @@ function Scene(props: Props) {
       const sway = reducedMotion.current ? 0 : Math.sin(state.clock.elapsedTime * 0.25) * 0.08
       const { azimuth, elevation, zoom } = orbit.current
       shownZoom.current += (zoom - shownZoom.current) * (1 - Math.exp(-delta * 12))
-      const pose = restingPose(size, insets, animation.current.sideAngle + azimuth + sway, elevation, shownZoom.current)
+      const ease = 1 - Math.exp(-delta * 6)
+      shownInsets.current.left += (insets.left - shownInsets.current.left) * ease
+      shownInsets.current.bottom += (insets.bottom - shownInsets.current.bottom) * ease
+      const pose = restingPose(
+        size,
+        shownInsets.current,
+        animation.current.sideAngle + azimuth + sway,
+        elevation,
+        shownZoom.current,
+      )
       cam.position.copy(pose.position)
       cam.up.set(0, 1, 0) // always aim with the sky as "up" (never inherit a stale value)
       cam.lookAt(pose.target)
@@ -237,12 +246,10 @@ function Scene(props: Props) {
 
   return (
     <>
-      <PerformanceMonitor
-        onDecline={() => smoothly(() => setLevel((l) => Math.min(3, l + 1)))}
-        onIncline={() => smoothly(() => setLevel((l) => Math.max(0, l - 1)))}
-        flipflops={4}
-        onFallback={() => smoothly(() => setLevel(3))} // keeps changing its mind: settle on the lightest setting
-      />
+      {/* Steps quality down when the frame rate drops, instantly (a crossfade would freeze the picture
+          mid-drag) and only ever down (stepping back up and down again rebuilds the effects each
+          time, which causes stutters). */}
+      <PerformanceMonitor onDecline={() => setLevel((l) => Math.min(3, l + 1))} />
       <hemisphereLight ref={fillLight} args={['#ffffff', '#3a3a3a', FILL_LIGHT]} />
       <directionalLight
         ref={keyLight}

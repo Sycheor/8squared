@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { playSound } from '../lib/sound.ts'
 import { useSettingsStore } from '../store/settingsStore.ts'
 import { smoothly } from '../lib/transition.ts'
+import { GearIcon } from './icons.tsx'
 import { applyTheme, pieceImage } from '../themes/applyTheme.ts'
 import { THEMES, THEME_IDS, type Theme } from '../themes/themes.ts'
 
@@ -48,9 +49,9 @@ export default function SettingsMenu({ align = 'right' }: { align?: 'left' | 'ri
         aria-expanded={open}
         aria-label="Settings"
         title="Settings"
-        className="flex h-9 w-9 items-center justify-center rounded-md text-xl text-muted hover:bg-panel-hover hover:text-text"
+        className="flex h-9 w-9 items-center justify-center rounded-md text-muted hover:bg-panel-hover hover:text-text"
       >
-        ⚙
+        <GearIcon className="h-5 w-5" />
       </button>
 
       {open && (
