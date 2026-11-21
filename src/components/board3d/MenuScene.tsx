@@ -6,6 +6,7 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import type { BloomEffect } from 'postprocessing'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { GLOW_SMOOTHING, MAX_DPR, SHADOW_MAP_SIZE } from '../../lib/device.ts'
 import { playSound } from '../../lib/sound.ts'
 import { useSettingsStore } from '../../store/settingsStore.ts'
 import { useTheme } from '../../themes/applyTheme.ts'
@@ -45,12 +46,12 @@ type Props = {
 export default function MenuScene(props: Props) {
   return (
     // `flat` turns off tone mapping, so colours come out exactly as written (matching the 2D board).
-    // dpr caps the resolution at 1.75x on high-density screens; auto quality can lower it further.
+    // dpr caps the resolution on high-density screens (lower on phones); auto quality can lower it further.
     <Canvas
       frameloop={props.paused ? 'never' : 'always'}
       flat
       shadows="percentage"
-      dpr={[1, 1.75]}
+      dpr={[1, MAX_DPR]}
       camera={{ fov: FOV, near: 0.1, far: 200, position: [0, 8, 10] }}
     >
       <Suspense fallback={null}>
@@ -112,7 +113,7 @@ function Scene(props: Props) {
   const [level, setLevel] = useState(0)
   const reflections = settings.reflections && level < 1
   const bloomOn = settings.bloom && level < 2
-  useEffect(() => setDpr(level >= 3 ? 1 : Math.min(window.devicePixelRatio, 1.75)), [level, setDpr])
+  useEffect(() => setDpr(level >= 3 ? 1 : Math.min(window.devicePixelRatio, MAX_DPR)), [level, setDpr])
 
   // Shadows are redrawn only when something moves (not every frame): see shadowsDirty.
   useEffect(() => {
@@ -256,7 +257,7 @@ function Scene(props: Props) {
         position={[5, 12, 7]}
         intensity={KEY_LIGHT}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[SHADOW_MAP_SIZE, SHADOW_MAP_SIZE]}
         shadow-camera-left={-6}
         shadow-camera-right={6}
         shadow-camera-top={6}
@@ -285,7 +286,7 @@ function Scene(props: Props) {
       {bloomOn && (
         // Bloom: bright things (highlights, neon, sunlit edges) softly glow. Only the brightest parts
         // glow (threshold), so the board itself stays crisp.
-        <EffectComposer multisampling={level === 0 ? 4 : 0}>
+        <EffectComposer multisampling={level === 0 ? GLOW_SMOOTHING : 0}>
           <Bloom ref={bloom} intensity={theme.bloom} luminanceThreshold={0.92} luminanceSmoothing={0.08} mipmapBlur />
         </EffectComposer>
       )}

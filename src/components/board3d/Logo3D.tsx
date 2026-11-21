@@ -5,6 +5,7 @@ import { Center, Environment, Lightformer, useGLTF } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
+import { MAX_DPR } from '../../lib/device.ts'
 import { useTheme } from '../../themes/applyTheme.ts'
 
 const LOGO_URL = `${import.meta.env.BASE_URL}models/logo.glb`
@@ -48,7 +49,7 @@ export default function Logo3D({ paused = false, className = '', onReady }: Logo
     >
       <Canvas
         frameloop={paused ? 'never' : 'always'}
-        dpr={[1, 2]}
+        dpr={[1, MAX_DPR]}
         camera={{ fov: 30, position: [0, 0, 3.6] }}
         gl={{ alpha: true, antialias: true }}
       >
