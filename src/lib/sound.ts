@@ -7,14 +7,18 @@
 
 const SOUNDS = {
   move: { file: 'audio/drop_003.wav', volume: 1 }, // this file is recorded quietly, so full volume
-  capture: { file: 'audio/capture.wav', volume: 1 },
+  capture: { file: 'audio/woodenCapture.wav', volume: 0.6 }, // loud recording, so a bit quieter
+  checkmate: { file: 'audio/close_002.wav', volume: 0.8 }, // replaces the move/capture sound on mate
   illegal: { file: 'audio/error_001.wav', volume: 0.5 },
+  edge: { file: 'audio/error_005.wav', volume: 0.45 }, // stepping past the start or end of the moves
+  back: { file: 'audio/question_004.wav', volume: 0.45 }, // going back through the moves
+  whoosh: { file: 'audio/whoosh.wav', volume: 0.5 }, // the camera flight between 3D and 2D
 } satisfies Record<string, { file: string; volume: number }>
 
 type SoundName = keyof typeof SOUNDS
 
-// "interactive" asks the browser for its smallest audio buffer, i.e. the least output delay.
-const ctx = new AudioContext({ latencyHint: 'interactive' })
+// latencyHint 0 asks for the smallest audio buffer the device supports: the least output delay.
+const ctx = new AudioContext({ latencyHint: 0 })
 const buffers = new Map<SoundName, AudioBuffer>()
 
 for (const name of Object.keys(SOUNDS) as SoundName[]) {
@@ -25,12 +29,13 @@ for (const name of Object.keys(SOUNDS) as SoundName[]) {
     .catch(() => {}) // a missing sound should never break the board
 }
 
-// Browsers keep audio paused until the user interacts. Resume on the first press so that
-// the first move's sound isn't delayed by the engine waking up.
+// Browsers keep audio paused until the user interacts, and each browser accepts different events
+// as that interaction (Chrome: a press; Safari, iPhone and iPad: a click, release or finished touch).
+// Listening for all of them wakes the audio on the first one the browser accepts.
 const unlock = () => {
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {})
 }
-for (const event of ['pointerdown', 'keydown'] as const) {
+for (const event of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchend', 'click', 'keydown'] as const) {
   window.addEventListener(event, unlock, { capture: true, passive: true })
 }
 
@@ -38,7 +43,16 @@ export function playSound(name: SoundName) {
   // If the capture sound is missing, fall back to the normal move sound.
   const buffer = buffers.get(name) ?? (name === 'capture' ? buffers.get('move') : undefined)
   if (!buffer) return
-  unlock()
+  if (ctx.state === 'running') return start(name, buffer)
+  // Audio is still waking up (or was paused by the system): play as soon as it's running,
+  // rather than starting the sound into silence.
+  ctx.resume().then(
+    () => start(name, buffer),
+    () => {},
+  )
+}
+
+function start(name: SoundName, buffer: AudioBuffer) {
   const source = ctx.createBufferSource()
   source.buffer = buffer
   const gain = ctx.createGain()

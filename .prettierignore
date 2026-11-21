@@ -1,0 +1,6 @@
+dist
+node_modules
+public
+design
+package-lock.json
+SPEC.md

@@ -1,0 +1,124 @@
+/* 2D board theme. The colours, board picture and piece images come from the chosen theme
+   (src/themes/), set as CSS variables by src/themes/applyTheme.ts. They match the 3D set, so the
+   3D -> 2D switch is seamless: the board picture is literally the same image as the 3D board's surface,
+   and the piece images are top-down renders of the 3D pieces (scripts/render_piece_sprites.py). */
+
+cg-board {
+  background-color: var(--board-light, #8f8f8b);
+  background-image: var(--board-image);
+  background-size: cover;
+}
+
+/* Pieces */
+.cg-wrap piece.pawn.white {
+  background-image: var(--piece-wP);
+}
+.cg-wrap piece.knight.white {
+  background-image: var(--piece-wN);
+}
+.cg-wrap piece.bishop.white {
+  background-image: var(--piece-wB);
+}
+.cg-wrap piece.rook.white {
+  background-image: var(--piece-wR);
+}
+.cg-wrap piece.queen.white {
+  background-image: var(--piece-wQ);
+}
+.cg-wrap piece.king.white {
+  background-image: var(--piece-wK);
+}
+.cg-wrap piece.pawn.black {
+  background-image: var(--piece-bP);
+}
+.cg-wrap piece.knight.black {
+  background-image: var(--piece-bN);
+}
+.cg-wrap piece.bishop.black {
+  background-image: var(--piece-bB);
+}
+.cg-wrap piece.rook.black {
+  background-image: var(--piece-bR);
+}
+.cg-wrap piece.queen.black {
+  background-image: var(--piece-bQ);
+}
+.cg-wrap piece.king.black {
+  background-image: var(--piece-bK);
+}
+
+/* Highlights (the last move uses the same colour and 45% strength as on the 3D board) */
+cg-board square.last-move {
+  background-color: color-mix(in srgb, var(--highlight, #7fa650) 45%, transparent);
+}
+cg-board square.selected {
+  background-color: color-mix(in srgb, var(--highlight, #7fa650) 60%, transparent);
+}
+cg-board square.move-dest {
+  background: radial-gradient(rgba(20, 20, 20, 0.35) 20%, transparent 0);
+}
+cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0%, transparent 79%, rgba(20, 20, 20, 0.35) 80%);
+}
+cg-board square.move-dest:hover {
+  background: color-mix(in srgb, var(--highlight, #7fa650) 35%, transparent);
+}
+/* Checkmate: a solid deep-crimson square, clearly different from check's soft glow.
+   (Must match the 3D board's mate glow: src/components/board3d/CheckGlow.tsx.) */
+cg-board square.mate {
+  background: radial-gradient(circle, rgba(255, 45, 45, 0.95) 0%, rgba(170, 0, 0, 0.92) 55%, rgba(95, 0, 0, 0.9) 100%);
+}
+cg-board square.check {
+  background: radial-gradient(ellipse at center, rgba(255, 0, 0, 1) 0%, rgba(231, 0, 0, 1) 25%, rgba(169, 0, 0, 0) 89%);
+}
+
+/* Coordinates: rank numbers in the top-left of the left column, file letters in the
+   bottom-right of the bottom row, sized relative to the board. This matches the engraving on the
+   3D board (src/components/board3d/BoardNotation.tsx: fontSize 0.026, inset 0.006 of the width). */
+[data-board2d] {
+  container-type: inline-size; /* lets sizes below use cqw = 1% of the board's width */
+}
+.cg-wrap coords {
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-weight: 600;
+  font-size: 2.6cqw;
+  line-height: 1;
+  opacity: 1;
+}
+.cg-wrap coords.ranks {
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 100%;
+}
+.cg-wrap coords.ranks coord {
+  transform: none;
+  padding: 0.6cqw 0 0 0.6cqw;
+}
+.cg-wrap coords.files {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 12.5%;
+  align-items: flex-end;
+}
+.cg-wrap coords.files coord {
+  text-align: right;
+  padding: 0 0.6cqw 0.6cqw 0;
+}
+
+/* Labels are listed 1-8 and a-h in both orientations; from White's side a1 (bottom-left) is dark,
+   from Black's side h8 (bottom-left) is dark. */
+.orientation-white coords :nth-child(odd),
+.orientation-black coords :nth-child(even) {
+  color: var(--coord-on-dark, #8f8f8b);
+}
+.orientation-white coords :nth-child(even),
+.orientation-black coords :nth-child(odd) {
+  color: var(--coord-on-light, #6b6b67);
+}

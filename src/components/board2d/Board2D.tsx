@@ -4,8 +4,8 @@ import { Chessground } from 'chessground'
 import type { Api } from 'chessground/api'
 import type { Key } from 'chessground/types'
 import 'chessground/assets/chessground.base.css'
-import 'chessground/assets/chessground.brown.css'
-import 'chessground/assets/chessground.cburnett.css'
+import '../../styles/board-theme.css'
+import { pieceImage, useTheme } from '../../themes/applyTheme.ts'
 import { useEffect, useRef, useState } from 'react'
 import { getDests, isPromotion, oneMoveApart, turnColor, uciToSquares } from '../../lib/chess.ts'
 
@@ -17,24 +17,34 @@ type Props = {
   disabled?: boolean // true = pieces can't be moved
   onMove: (from: string, to: string, promotion?: string) => void
   onIllegalMove?: () => void // the player tried a move the rules don't allow
+  onMoveStart?: (fen: string, from: string, to: string) => void // a legal move was just made by hand (for instant sound)
 }
 
 const PROMOTION_PIECES = [
-  { piece: 'q', white: '♕', black: '♛', label: 'Queen' },
-  { piece: 'r', white: '♖', black: '♜', label: 'Rook' },
-  { piece: 'b', white: '♗', black: '♝', label: 'Bishop' },
-  { piece: 'n', white: '♘', black: '♞', label: 'Knight' },
+  { piece: 'q', label: 'Queen' },
+  { piece: 'r', label: 'Rook' },
+  { piece: 'b', label: 'Bishop' },
+  { piece: 'n', label: 'Knight' },
 ]
 
-export default function Board2D({ fen, orientation, lastMove, arrow, disabled = false, onMove, onIllegalMove }: Props) {
+export default function Board2D({
+  fen,
+  orientation,
+  lastMove,
+  arrow,
+  disabled = false,
+  onMove,
+  onIllegalMove,
+  onMoveStart,
+}: Props) {
   const elementRef = useRef<HTMLDivElement>(null)
   const apiRef = useRef<Api | null>(null)
   const [promotion, setPromotion] = useState<{ from: string; to: string; fen: string } | null>(null)
 
   // chessground calls back into these, so keep them pointing at the latest values.
-  const latest = useRef({ fen, disabled, onMove, onIllegalMove })
+  const latest = useRef({ fen, disabled, onMove, onIllegalMove, onMoveStart })
   useEffect(() => {
-    latest.current = { fen, disabled, onMove, onIllegalMove }
+    latest.current = { fen, disabled, onMove, onIllegalMove, onMoveStart }
   })
 
   // Create the board once.
@@ -107,11 +117,32 @@ export default function Board2D({ fen, orientation, lastMove, arrow, disabled = 
       latest.current.onIllegalMove?.()
     }
 
+    // Instant move sounds: chessground records a move in state.lastMove the moment it makes it,
+    // but tells us (after) only on a timer. Checking lastMove right after each press and release
+    // catches the move with no delay, and only when chessground really made it.
+    let fenBefore = latest.current.fen
+    let lastMoveBefore = ''
+    const remember = () => {
+      fenBefore = latest.current.fen
+      lastMoveBefore = apiRef.current?.state.lastMove?.join() ?? ''
+    }
+    const checkMoved = () => {
+      const lastMove = apiRef.current?.state.lastMove
+      if (!lastMove || lastMove.join() === lastMoveBefore || latest.current.fen !== fenBefore) return
+      lastMoveBefore = lastMove.join()
+      latest.current.onMoveStart?.(fenBefore, lastMove[0], lastMove[1])
+    }
+    element.addEventListener('pointerdown', remember, true) // before chessground sees the press
+    for (const ev of ['mousedown', 'mouseup', 'touchstart', 'touchend'] as const)
+      window.addEventListener(ev, checkMoved) // after it
     element.addEventListener('pointerdown', onDown, true)
     window.addEventListener('mouseup', onEnd)
     window.addEventListener('touchend', onEnd)
     return () => {
       element.removeEventListener('pointerdown', onDown, true)
+      element.removeEventListener('pointerdown', remember, true)
+      for (const ev of ['mousedown', 'mouseup', 'touchstart', 'touchend'] as const)
+        window.removeEventListener(ev, checkMoved)
       window.removeEventListener('mouseup', onEnd)
       window.removeEventListener('touchend', onEnd)
     }
@@ -129,7 +160,13 @@ export default function Board2D({ fen, orientation, lastMove, arrow, disabled = 
       animation: { enabled: animate },
       fen,
       turnColor: color,
-      check: chess.inCheck(),
+      // Check glows softly; checkmate gets its own solid crimson square (the "mate" style).
+      check: chess.inCheck() && !chess.isCheckmate(),
+      highlight: {
+        lastMove: true,
+        check: true,
+        custom: chess.isCheckmate() ? new Map([[kingSquare(chess), 'mate']]) : new Map(),
+      },
       lastMove: lastMove ? uciToSquares(lastMove) : undefined,
       movable: { color: disabled ? undefined : color, dests: disabled ? new Map() : getDests(chess) },
     })
@@ -154,30 +191,59 @@ export default function Board2D({ fen, orientation, lastMove, arrow, disabled = 
     apiRef.current?.set({ fen }) // put the pawn back
   }
 
-  const side = fen.split(' ')[1] === 'w' ? 'white' : 'black'
+  const theme = useTheme()
+  const side = fen.split(' ')[1] // 'w' or 'b', matching the image names (wQ.webp, bQ.webp, ...)
 
   return (
-    <div className="relative aspect-square w-full">
+    // data-board2d lets the 3D menu find where this board sits on screen, to line its camera up with it.
+    <div className="relative aspect-square w-full" data-board2d>
       <div ref={elementRef} className="h-full w-full" />
       {promotion?.fen === fen && (
-        <div
-          className="absolute inset-0 z-10 flex items-center justify-center bg-black/60"
-          onClick={cancelPromotion}
-        >
-          <div className="flex gap-2 rounded-lg bg-panel p-3" onClick={(e) => e.stopPropagation()}>
-            {PROMOTION_PIECES.map((p) => (
+        // Lichess-style: the choices drop down (or up) from the promotion square as a column, over a
+        // dimmed board. Clicking anywhere else cancels and puts the pawn back.
+        <div className="absolute inset-0 z-10 bg-black/55" onClick={cancelPromotion}>
+          {PROMOTION_PIECES.map((p, i) => {
+            const file = promotion.to.charCodeAt(0) - 97
+            const rank = Number(promotion.to[1])
+            const column = orientation === 'white' ? file : 7 - file
+            const startRow = orientation === 'white' ? 8 - rank : rank - 1 // 0 = top of the board
+            const row = startRow === 0 ? i : 7 - i // run from the edge towards the middle
+            return (
               <button
                 key={p.piece}
                 title={p.label}
-                onClick={() => choosePromotion(p.piece)}
-                className="flex h-16 w-16 items-center justify-center rounded-md bg-panel-hover text-5xl hover:bg-accent"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  choosePromotion(p.piece)
+                }}
+                className="group absolute flex items-center justify-center"
+                style={{ left: `${column * 12.5}%`, top: `${row * 12.5}%`, width: '12.5%', height: '12.5%' }}
               >
-                {p[side]}
+                {/* A soft round backdrop; on hover it fills the square in the accent colour. */}
+                <span
+                  className="absolute inset-[6%] rounded-full shadow-lg"
+                  style={{
+                    background: `radial-gradient(circle, ${theme.board.light} 55%, color-mix(in srgb, ${theme.board.light} 70%, black))`,
+                  }}
+                />
+                <span className="absolute inset-0 rounded-md bg-accent opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+                <img
+                  src={pieceImage(theme, side + p.piece.toUpperCase())}
+                  alt={p.label}
+                  className="relative h-[85%] w-[85%] transition-transform duration-150 group-hover:scale-110"
+                />
               </button>
-            ))}
-          </div>
+            )
+          })}
         </div>
       )}
     </div>
   )
+}
+
+/** The square of the king whose side is to move. */
+function kingSquare(chess: Chess): Key {
+  for (const piece of chess.board().flat())
+    if (piece?.type === 'k' && piece.color === chess.turn()) return piece.square as Key
+  return 'e1'
 }

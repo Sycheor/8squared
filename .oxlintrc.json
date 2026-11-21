@@ -1,10 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "react",
-    "typescript",
-    "oxc"
-  ],
+  "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": [
@@ -14,8 +10,13 @@
       }
     ]
   },
-  "ignorePatterns": [
-    "public/stockfish/**",
-    "dist/**"
+  "ignorePatterns": ["public/stockfish/**", "dist/**"],
+  "overrides": [
+    {
+      "files": ["src/components/board3d/**"],
+      "rules": {
+        "react/immutability": "off"
+      }
+    }
   ]
 }

@@ -2,11 +2,134 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>8squared</title>
+    <style>
+      /* The loading screen. It's plain HTML and CSS, so it shows the instant the page arrives,
+         before any JavaScript has downloaded; src/lib/splash.ts fades it away once the page is ready.
+         Its mark is a small checkerboard with a diagonal shimmer: its own design, separate from the
+         home page's 3D logo. */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 26px;
+        background: radial-gradient(ellipse at 50% 45%, #2a2925, #121110 70%);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: #e8e6e3;
+        transition: opacity 650ms ease;
+      }
+      #splash.leaving {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #splash .board {
+        display: grid;
+        grid-template-columns: repeat(8, 9px);
+        grid-template-rows: repeat(8, 9px);
+        gap: 2px;
+        transform: rotate(45deg);
+        margin: 14px 0 20px;
+      }
+      #splash .board span {
+        border-radius: 2px;
+        background: #8f8f8b;
+        animation: splash-wave 1.8s ease-in-out infinite;
+        /* Each square's delay comes from its diagonal (row + column), so the shimmer rolls across. */
+        animation-delay: calc(var(--d) * 60ms);
+      }
+      #splash .board span.dark {
+        background: #5e5e5a;
+      }
+      #splash .word {
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: 0.34em;
+        text-indent: 0.34em; /* keeps the spaced-out word visually centred */
+        opacity: 0;
+        animation: splash-rise 700ms 150ms ease-out forwards;
+      }
+      #splash .bar {
+        position: relative;
+        width: 140px;
+        height: 2px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.08);
+      }
+      #splash .bar::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 40%;
+        border-radius: 2px;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+        animation: splash-sweep 1.3s ease-in-out infinite;
+      }
+      @keyframes splash-wave {
+        0%,
+        100% {
+          transform: scale(0.82);
+          opacity: 0.55;
+        }
+        40% {
+          transform: scale(1);
+          opacity: 1;
+          box-shadow: 0 0 14px rgba(255, 255, 255, 0.18);
+        }
+      }
+      @keyframes splash-rise {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 0.9;
+          transform: none;
+        }
+      }
+      @keyframes splash-sweep {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(250%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash .board span,
+        #splash .bar::after {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-label="Loading 8squared" role="status">
+      <div class="board" aria-hidden="true"></div>
+      <script>
+        // Builds the 8 x 8 board (runs instantly, before the app's own code has downloaded).
+        for (let row = 0; row < 8; row++)
+          for (let col = 0; col < 8; col++) {
+            const square = document.createElement('span')
+            square.style.setProperty('--d', row + col)
+            if ((row + col) % 2) square.className = 'dark'
+            document.currentScript.previousElementSibling.appendChild(square)
+          }
+      </script>
+      <div class="word">8SQUARED</div>
+      <div class="bar"></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

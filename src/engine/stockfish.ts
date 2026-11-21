@@ -1,5 +1,6 @@
 // Runs Stockfish in a background thread (a Web Worker) and talks to it using UCI,
 // the plain-text protocol every chess engine understands.
+import type { EngineKind } from '../store/settingsStore.ts'
 
 export type EngineLine = {
   multipv: number // 1 = best line, 2 = second best, ...
@@ -9,9 +10,19 @@ export type EngineLine = {
   pv: string[] // the line itself, in UCI moves like "e2e4"
 }
 
-const ENGINE_URL = `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`
+/** Both are single-threaded builds, so they run on any host without special server headers. */
+const ENGINE_FILES: Record<EngineKind, string> = {
+  lite: 'stockfish/stockfish-19-lite-single.js', // ~1.8 MB: small neural network
+  full: 'stockfish/stockfish-19-single.js', // ~95 MB: full-size network, noticeably stronger
+}
 const SEARCH_DEPTH = 20
 const LINE_COUNT = 3
+
+type EngineEvents = {
+  onLines: (fen: string, lines: EngineLine[]) => void
+  onReady: () => void
+  onError: () => void
+}
 
 export class StockfishEngine {
   private worker: Worker
@@ -19,12 +30,13 @@ export class StockfishEngine {
   private pendingFen: string | null = null
   private currentFen: string | null = null
   private lines = new Map<number, EngineLine>()
-  private onUpdate: (fen: string, lines: EngineLine[]) => void
+  private events: EngineEvents
 
-  constructor(onUpdate: (fen: string, lines: EngineLine[]) => void) {
-    this.onUpdate = onUpdate
-    this.worker = new Worker(ENGINE_URL)
+  constructor(kind: EngineKind, events: EngineEvents) {
+    this.events = events
+    this.worker = new Worker(`${import.meta.env.BASE_URL}${ENGINE_FILES[kind]}`)
     this.worker.onmessage = (e: MessageEvent<string>) => this.handleLine(e.data)
+    this.worker.onerror = () => events.onError() // e.g. the file couldn't load, or ran out of memory
     this.send('uci')
     this.send(`setoption name MultiPV value ${LINE_COUNT}`)
     this.send('isready')
@@ -34,7 +46,8 @@ export class StockfishEngine {
   analyze(fen: string) {
     this.pendingFen = fen
     this.currentFen = null // ignore leftover output from the old search
-    if (this.searching) this.send('stop') // we start the new search once it reports "bestmove"
+    if (this.searching)
+      this.send('stop') // we start the new search once it reports "bestmove"
     else this.startPending()
   }
 
@@ -45,6 +58,7 @@ export class StockfishEngine {
   }
 
   terminate() {
+    if (this.updateTimer) clearTimeout(this.updateTimer)
     this.worker.terminate()
   }
 
@@ -60,6 +74,7 @@ export class StockfishEngine {
   }
 
   private handleLine(text: string) {
+    if (text === 'readyok') return this.events.onReady()
     if (text.startsWith('bestmove')) {
       this.searching = false
       this.startPending()
@@ -69,8 +84,20 @@ export class StockfishEngine {
     const line = parseInfo(text, this.currentFen)
     if (!line) return
     this.lines.set(line.multipv, line)
-    const sorted = [...this.lines.values()].sort((a, b) => a.multipv - b.multipv)
-    this.onUpdate(this.currentFen, sorted)
+    this.scheduleUpdate()
+  }
+
+  // Stockfish reports progress many times a second. Passing on at most ~10 updates a second
+  // keeps the panel readable and saves the page from redrawing for every single line.
+  private updateTimer: ReturnType<typeof setTimeout> | null = null
+  private scheduleUpdate() {
+    if (this.updateTimer) return
+    this.updateTimer = setTimeout(() => {
+      this.updateTimer = null
+      if (!this.currentFen) return
+      const sorted = [...this.lines.values()].sort((a, b) => a.multipv - b.multipv)
+      this.events.onLines(this.currentFen, sorted)
+    }, 100)
   }
 
   private send(command: string) {

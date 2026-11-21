@@ -24,6 +24,9 @@ type GameState = {
   pending: MoveDraft | null
 
   playMove: (from: string, to: string, promotion?: string) => void
+  /** Plays a line of moves (UCI) from the current position, following existing moves where they
+   *  match and adding the rest as a side line. Never asks (it's how engine lines get played). */
+  playLine: (uci: string[]) => void
   resolvePending: (choice: BranchChoice | 'cancel') => void
 
   goTo: (id: string) => void
@@ -37,6 +40,7 @@ type GameState = {
   deleteFrom: (id: string) => void
 
   flip: () => void
+  setOrientation: (side: 'white' | 'black') => void
   reset: () => void
 }
 
@@ -64,6 +68,25 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
     // There's already a different move here: ask the player what to do.
     set({ pending: draft })
+  },
+
+  playLine: (moves) => {
+    let { tree } = get()
+    let id = get().currentId
+    for (const uci of moves) {
+      const node = tree[id]
+      const existing = node.children.find((c) => tree[c].uci === uci)
+      if (existing) {
+        id = existing
+        continue
+      }
+      const draft = draftMove(node.fen, uci.slice(0, 2), uci.slice(2, 4), uci[4])
+      if (!draft) break
+      const added = insertChild(tree, id, draft, node.children.length) // a new side line (or main, if first)
+      tree = added.tree
+      id = added.id
+    }
+    set({ tree, currentId: id, pending: null })
   },
 
   resolvePending: (choice) => {
@@ -108,6 +131,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     }),
 
   flip: () => set((s) => ({ orientation: s.orientation === 'white' ? 'black' : 'white' })),
+  setOrientation: (side) => set({ orientation: side }),
   reset: () => set({ tree: createTree(), currentId: ROOT, pending: null }),
 }))
 

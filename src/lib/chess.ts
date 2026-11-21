@@ -30,13 +30,14 @@ export function uciToSquares(uci: string): [Key, Key] {
 }
 
 /**
- * Turns an engine line (UCI moves) into readable notation with move numbers,
- * e.g. "12. Nf3 Nc6 13. Bb5" or "12... Nc6 13. Bb5".
+ * Turns an engine line (UCI moves) into readable moves with move numbers, one entry per move,
+ * e.g. ["12. Nf3", "Nc6", "13. Bb5"] or ["12... Nc6", "13. Bb5"]. Each entry's `uci` is the line
+ * up to and including that move, ready to be played.
  */
-export function formatPv(fen: string, pv: string[], maxMoves = 10): string {
+export function pvMoves(fen: string, pv: string[], maxMoves = 10): { label: string; uci: string[] }[] {
   const chess = new Chess(fen)
-  const parts: string[] = []
-  for (const uci of pv.slice(0, maxMoves)) {
+  const moves: { label: string; uci: string[] }[] = []
+  for (const [i, uci] of pv.slice(0, maxMoves).entries()) {
     const moveNumber = chess.moveNumber()
     const whiteToMove = chess.turn() === 'w'
     let san: string
@@ -45,10 +46,17 @@ export function formatPv(fen: string, pv: string[], maxMoves = 10): string {
     } catch {
       break
     }
-    if (whiteToMove) parts.push(`${moveNumber}. ${san}`)
-    else parts.push(parts.length === 0 ? `${moveNumber}... ${san}` : san)
+    const label = whiteToMove ? `${moveNumber}. ${san}` : i === 0 ? `${moveNumber}... ${san}` : san
+    moves.push({ label, uci: pv.slice(0, i + 1) })
   }
-  return parts.join(' ')
+  return moves
+}
+
+/** The same line as one string, e.g. "12. Nf3 Nc6 13. Bb5". */
+export function formatPv(fen: string, pv: string[], maxMoves = 10): string {
+  return pvMoves(fen, pv, maxMoves)
+    .map((m) => m.label)
+    .join(' ')
 }
 
 /** "+1.25", "-0.40", "#3", "#-2" — always from White's point of view. */
