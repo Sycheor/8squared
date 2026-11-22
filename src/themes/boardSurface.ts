@@ -22,16 +22,19 @@ export function boardSurface(theme: Theme, size = 2048): HTMLCanvasElement {
 
 /** A smaller copy as an image URL, for the 2D board's CSS background. Cached.
  *
- *  It's a short "blob:" link to the image in memory, not the image itself written out as text (a
- *  "data:" URL). Safari can't save WebP, so it falls back to PNG, and the textured boards (marble,
- *  walnut) come out over 1 MB of text. That text would sit in a CSS variable that every element on
- *  the page inherits, and Safari then struggles badly enough that other images stop loading. */
+ *  Saved as WebP where the browser can. Safari can't, and its fallback, PNG, comes out over 1 MB for
+ *  the textured boards (marble, walnut). On iPhones an image that size broke the page: its
+ *  stylesheet stopped applying and other images failed (a white page). So Safari gets JPEG instead:
+ *  about a tenth of the size, and the board has no transparency for JPEG to lose. It's then kept as
+ *  a short "blob:" link to the image in memory, not the whole image written out as text. */
 const urlCache = new Map<string, string>()
 export function boardSurfaceUrl(theme: Theme): string {
   let url = urlCache.get(theme.id)
   if (!url) {
     const t0 = performance.now()
-    const dataUrl = boardSurface(theme, 1024).toDataURL('image/webp', 0.92)
+    const canvas = boardSurface(theme, 1024)
+    let dataUrl = canvas.toDataURL('image/webp', 0.92)
+    if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/jpeg', 0.9)
     debugLog(
       `board image saved as ${dataUrl.slice(5, 15)} (${Math.round(dataUrl.length / 1000)} KB text) in ${Math.round(performance.now() - t0)}ms`,
     )
