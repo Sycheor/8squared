@@ -2,7 +2,7 @@
 // The same picture is the 3D board's surface and the 2D board's background, so the two are
 // pixel-identical when the camera lands overhead. A fixed random seed per theme makes the
 // "random" grain and veins come out the same every time.
-import { debugLog } from '../lib/debugOverlay.ts'
+import { debugFlag, debugLog } from '../lib/debugOverlay.ts'
 import type { Theme } from './themes.ts'
 
 const cache = new Map<string, HTMLCanvasElement>()
@@ -29,6 +29,10 @@ export function boardSurface(theme: Theme, size = 2048): HTMLCanvasElement {
  *  a short "blob:" link to the image in memory, not the whole image written out as text. */
 const urlCache = new Map<string, string>()
 export function boardSurfaceUrl(theme: Theme): string {
+  if (debugFlag('noimg')) {
+    debugLog('noimg: skipping the 2D board image')
+    return ''
+  }
   let url = urlCache.get(theme.id)
   if (!url) {
     const t0 = performance.now()

@@ -6,6 +6,10 @@
 const enabled = new URLSearchParams(location.search).has('debug')
 let sink: ((text: string) => void) | null = null
 
+/** Experiment switches for phones, set in the address: e.g. "?debug&noimg" skips the 2D board's
+ *  background image, to test whether it's what breaks a page. */
+export const debugFlag = (name: string) => enabled && new URLSearchParams(location.search).has(name)
+
 /** Adds a line to the panel's log (does nothing without "?debug"). Used to mark startup steps. */
 export function debugLog(text: string) {
   sink?.(text)
@@ -80,7 +84,21 @@ if (enabled) {
       `t=${((performance.now() - started) / 1000).toFixed(0)}s  path=${location.pathname}  ${innerWidth}x${innerHeight} dpr=${devicePixelRatio}`,
       `splash=${!!document.getElementById('splash')}  root children=${document.getElementById('root')?.childElementCount}`,
       `middle of screen: ${describe(middle)}  bg=${middle ? getComputedStyle(middle).backgroundColor : '-'}`,
-      `body bg=${getComputedStyle(document.body).backgroundColor}  css loaded=${document.styleSheets.length}`,
+      `body bg=${getComputedStyle(document.body).backgroundColor}  flags=${[...new URLSearchParams(location.search).keys()].join(',')}`,
+      ...[...document.styleSheets].map((sheet) => {
+        let rules: number | string
+        try {
+          rules = sheet.cssRules.length
+        } catch (e) {
+          rules = `unreadable (${(e as Error).name})`
+        }
+        const href = sheet.href?.split('/').pop() ?? 'inline <style>'
+        const entry = sheet.href
+          ? (performance.getEntriesByName(sheet.href)[0] as PerformanceResourceTiming | undefined)
+          : undefined
+        const net = entry ? ` status=${entry.responseStatus ?? '?'} bytes=${entry.decodedBodySize}` : ''
+        return `css ${href}: rules=${rules}${net} disabled=${sheet.disabled}`
+      }),
       `canvases: ${canvases.join(', ') || 'none'}`,
       `settings: ${settings.slice(0, 220)}`,
     ].join('\n')
