@@ -4,7 +4,7 @@
 #   /Applications/Blender.app/Contents/MacOS/Blender -b design/Polyfjord_Chess_Set.blend --python scripts/export_chess_set.py
 #
 # Then compress it for the web (keeps every material separate):
-#   npx gltf-transform meshopt design/chess-set.raw.glb public/models/chess-set.glb
+#   npx gltf-transform meshopt design/chess-set.raw.glb src/assets/models/chess-set.glb
 #
 # Output: design/chess-set.raw.glb containing 13 meshes:
 #   board, white_pawn, white_knight, ..., black_king

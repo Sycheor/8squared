@@ -1,3 +1,4 @@
+import './lib/crashGuard.ts' // first: it may reset saved settings before anything reads them
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'

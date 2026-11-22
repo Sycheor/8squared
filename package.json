@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "model:export": "/Applications/Blender.app/Contents/MacOS/Blender -b design/Polyfjord_Chess_Set.blend --python scripts/export_chess_set.py && gltf-transform meshopt design/chess-set.raw.glb public/models/chess-set.glb",
+    "model:export": "/Applications/Blender.app/Contents/MacOS/Blender -b design/Polyfjord_Chess_Set.blend --python scripts/export_chess_set.py && gltf-transform meshopt design/chess-set.raw.glb src/assets/models/chess-set.glb",
     "model:sprites": "/Applications/Blender.app/Contents/MacOS/Blender -b design/Polyfjord_Chess_Set.blend --python scripts/render_piece_sprites.py",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

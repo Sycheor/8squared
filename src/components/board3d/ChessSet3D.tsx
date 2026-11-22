@@ -16,8 +16,9 @@ import EvalBar3D from './EvalBar3D.tsx'
 import PromotionChoice3D from './PromotionChoice3D.tsx'
 import { PIECE_MATERIALS, type Theme } from '../../themes/themes.ts'
 import { useSettingsStore } from '../../store/settingsStore.ts'
+// The model is imported, so its built name has a fingerprint: no stale saved copy can be reused.
+import MODEL_URL from '../../assets/models/chess-set.glb?url'
 
-const MODEL_URL = `${import.meta.env.BASE_URL}models/chess-set.glb`
 useGLTF.preload(MODEL_URL)
 
 /** The model is 20 x 20 units (2.5 per square). The scene scales it so one square = 1 unit. */
