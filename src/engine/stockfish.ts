@@ -1,5 +1,6 @@
 // Runs Stockfish in a background thread (a Web Worker) and talks to it using UCI,
 // the plain-text protocol every chess engine understands.
+import { onPageLeave } from '../lib/pageLifecycle.ts'
 
 export type EngineLine = {
   multipv: number // 1 = best line, 2 = second best, ...
@@ -28,6 +29,7 @@ export class StockfishEngine {
   private currentFen: string | null = null
   private lines = new Map<number, EngineLine>()
   private events: EngineEvents
+  private cancelLeave: () => void
 
   constructor(events: EngineEvents) {
     this.events = events
@@ -37,6 +39,8 @@ export class StockfishEngine {
     this.send('uci')
     this.send(`setoption name MultiPV value ${LINE_COUNT}`)
     this.send('isready')
+    // Leaving the page: stop the engine and free its memory at once.
+    this.cancelLeave = onPageLeave(() => this.worker.terminate())
   }
 
   /** Start analysing a position. Any search already running is stopped first. */
@@ -57,6 +61,7 @@ export class StockfishEngine {
   terminate() {
     if (this.updateTimer) clearTimeout(this.updateTimer)
     this.worker.terminate()
+    this.cancelLeave()
   }
 
   private startPending() {

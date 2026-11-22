@@ -6,6 +6,8 @@
 //    any later press if the system paused or broke it
 //  - playSound() is synchronous: no waiting, the sound starts in the same instant it's called
 
+import { onPageLeave } from './pageLifecycle.ts'
+
 const SOUNDS = {
   move: { file: 'audio/drop_003.wav', volume: 1 }, // this file is recorded quietly, so full volume
   capture: { file: 'audio/woodenCapture.wav', volume: 0.6 }, // loud recording, so a bit quieter
@@ -28,6 +30,8 @@ function makeContext() {
 // A running context's clock always moves forward; if it hasn't moved in half a second, it's stuck.
 let lastClock = { audio: -1, wall: 0 }
 let ctx = makeContext()
+// Leaving the page: release the audio hardware (the page reloads if it's brought back).
+onPageLeave(() => void ctx.close().catch(() => {}))
 const buffers = new Map<SoundName, AudioBuffer>()
 
 // Download and decode every sound. Run again later for any that failed (e.g. a dropped connection),
