@@ -7,8 +7,17 @@ import { THEMES, type Theme } from './themes.ts'
 
 const PIECES = ['wP', 'wN', 'wB', 'wR', 'wQ', 'wK', 'bP', 'bN', 'bB', 'bR', 'bQ', 'bK']
 
+// Every theme's piece images (src/assets/pieces/<theme>/wK.webp ...), bundled by Vite. Each built
+// file's name includes a fingerprint of its contents, so a browser can never keep showing an old or
+// broken copy: a changed image gets a new name.
+const PIECE_URLS = import.meta.glob<string>('../assets/pieces/*/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
 export function pieceImage(theme: Theme, piece: string) {
-  return `${import.meta.env.BASE_URL}pieces/${theme.id}/${piece}.webp`
+  return PIECE_URLS[`../assets/pieces/${theme.id}/${piece}.webp`]
 }
 
 export function applyTheme(theme: Theme) {

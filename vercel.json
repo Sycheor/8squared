@@ -2,11 +2,11 @@
   "rewrites": [{ "source": "/((?!.*\\.).*)", "destination": "/index.html" }],
   "headers": [
     {
-      "source": "/stockfish/(.*)",
+      "source": "/(assets|stockfish)/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },
     {
-      "source": "/(models|audio|pieces)/(.*)",
+      "source": "/(models|audio)/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
     }
   ]

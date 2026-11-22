@@ -4,7 +4,7 @@
 # Run from the project folder:
 #   /Applications/Blender.app/Contents/MacOS/Blender -b design/Polyfjord_Chess_Set.blend --python scripts/render_piece_sprites.py
 #
-# Output: public/pieces/<theme>/wP.webp ... bK.webp for every theme (256 x 256, transparent).
+# Output: src/assets/pieces/<theme>/wP.webp ... bK.webp for every theme (256 x 256, transparent).
 # Colours come from src/themes/themes.json, the same file the app uses.
 import bpy
 import json
@@ -21,7 +21,7 @@ MATERIAL_KEYS = {
 }
 SQUARE = 2.5
 SIZE = 256  # squares show at up to ~110 px; 256 stays sharp on high-resolution screens
-OUT_DIR = os.path.join(PROJECT, 'public', 'pieces')
+OUT_DIR = os.path.join(PROJECT, 'src', 'assets', 'pieces')
 LETTERS = {'Pawn': 'P', 'Knight': 'N', 'Bishop': 'B', 'Rook': 'R', 'Queen': 'Q', 'King': 'K'}
 
 
