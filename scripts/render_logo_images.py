@@ -1,5 +1,6 @@
 # Renders the 3D logo (design/8-squared-logo-3d.glb) as flat images for the website:
-#   public/logo.webp  - 256 px, used next to the title on the 2D board
+#   src/assets/logo.webp - 256 px, the logo in the 2D board's header (imported by the code, so the
+#                          built file gets a new name whenever the image changes)
 #   public/favicon.png - 64 px, the browser tab icon
 # Run from the project folder:
 #   /Applications/Blender.app/Contents/MacOS/Blender -b --python scripts/render_logo_images.py
@@ -49,10 +50,10 @@ scene.render.engine = 'CYCLES'
 scene.cycles.samples = 48
 scene.render.film_transparent = True
 scene.view_settings.view_transform = 'Standard'
-for path, size, fmt in [('logo.webp', 256, 'WEBP'), ('favicon.png', 64, 'PNG')]:
+for path, size, fmt in [('src/assets/logo.webp', 256, 'WEBP'), ('public/favicon.png', 64, 'PNG')]:
     scene.render.resolution_x = scene.render.resolution_y = size
     scene.render.image_settings.file_format = fmt
     scene.render.image_settings.color_mode = 'RGBA'
-    scene.render.filepath = os.path.join(ROOT, 'public', path)
+    scene.render.filepath = os.path.join(ROOT, path)
     bpy.ops.render.render(write_still=True)
     print('RENDERED', path)

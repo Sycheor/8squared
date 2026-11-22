@@ -1,6 +1,7 @@
 // If anything on the page crashes while drawing, React would otherwise remove the whole page and
 // leave it blank. This catches the error and shows what went wrong, with a button to reload.
 import { Component, type ReactNode } from 'react'
+import { isLoadError, reloadForNewVersion } from '../lib/newVersion.ts'
 import { dismissSplash } from '../lib/splash.ts'
 
 type State = { error: Error | null }
@@ -12,7 +13,9 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
     return { error }
   }
 
-  componentDidCatch() {
+  componentDidCatch(error: Error) {
+    // A code file failed to load (usually a tab left open across a new deploy): just reload.
+    if (isLoadError(error) && reloadForNewVersion()) return
     dismissSplash() // don't leave the loading screen spinning over the message
   }
 

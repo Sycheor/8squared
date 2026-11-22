@@ -1,7 +1,8 @@
 // The analysis board screen: board + eval bar on one side, engine lines and moves on the other.
 import { Chess } from 'chess.js'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import logoUrl from '../assets/logo.webp'
 import Board2D from '../components/board2d/Board2D.tsx'
 import BranchPrompt from '../components/BranchPrompt.tsx'
 import EnginePanel from '../components/EnginePanel.tsx'
@@ -75,7 +76,7 @@ export default function AnalysisPage({ active = true, onBack, onHome, analyse = 
             title="Back to the menu (new game)"
             className="rounded-md p-0.5 transition-opacity hover:opacity-80"
           >
-            <img src={`${import.meta.env.BASE_URL}logo.webp`} alt="8squared" className="h-9 w-9" />
+            <HeaderLogo />
           </Link>
         </div>
         <SettingsMenu />
@@ -137,4 +138,12 @@ function useKeyboardShortcuts(active: boolean) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [active])
+}
+
+/** The small logo in the header. If the image ever fails to load, it shows the name instead of the
+ *  browser's broken-image "?". */
+function HeaderLogo() {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <span className="block px-1 text-lg leading-9 font-bold tracking-tight">8squared</span>
+  return <img src={logoUrl} alt="8squared" className="h-9 w-9" onError={() => setFailed(true)} />
 }
