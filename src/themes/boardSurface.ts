@@ -2,6 +2,7 @@
 // The same picture is the 3D board's surface and the 2D board's background, so the two are
 // pixel-identical when the camera lands overhead. A fixed random seed per theme makes the
 // "random" grain and veins come out the same every time.
+import { debugLog } from '../lib/debugOverlay.ts'
 import type { Theme } from './themes.ts'
 
 const cache = new Map<string, HTMLCanvasElement>()
@@ -11,7 +12,9 @@ export function boardSurface(theme: Theme, size = 2048): HTMLCanvasElement {
   const key = `${theme.id}:${size}`
   let canvas = cache.get(key)
   if (!canvas) {
+    const t0 = performance.now()
     canvas = paint(theme, size)
+    debugLog(`board pattern ${theme.id} ${size}px drawn in ${Math.round(performance.now() - t0)}ms`)
     cache.set(key, canvas)
   }
   return canvas
@@ -27,7 +30,13 @@ const urlCache = new Map<string, string>()
 export function boardSurfaceUrl(theme: Theme): string {
   let url = urlCache.get(theme.id)
   if (!url) {
-    url = toObjectUrl(boardSurface(theme, 1024).toDataURL('image/webp', 0.92))
+    const t0 = performance.now()
+    const dataUrl = boardSurface(theme, 1024).toDataURL('image/webp', 0.92)
+    debugLog(
+      `board image saved as ${dataUrl.slice(5, 15)} (${Math.round(dataUrl.length / 1000)} KB text) in ${Math.round(performance.now() - t0)}ms`,
+    )
+    url = toObjectUrl(dataUrl)
+    debugLog('board image link ready')
     urlCache.set(theme.id, url)
   }
   return url

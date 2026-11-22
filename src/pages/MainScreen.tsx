@@ -6,6 +6,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { Insets } from '../components/board3d/MenuScene.tsx'
 import { subscribeMoveSounds } from '../lib/moveSounds.ts'
+import { debugLog } from '../lib/debugOverlay.ts'
 import { dismissSplash } from '../lib/splash.ts'
 import { playSound } from '../lib/sound.ts'
 import { useSettingsStore } from '../store/settingsStore.ts'
@@ -162,7 +163,10 @@ export default function MainScreen() {
           onArrived={onArrived}
           sceneReady={sceneReady}
           readyRequest={readyRequest}
-          onSceneReady={() => setSceneReady(true)}
+          onSceneReady={() => {
+            debugLog('3D board ready')
+            setSceneReady(true)
+          }}
           hidden={hide3D}
           onHalfway={() => setPhase((p) => (p === 'returning' ? 'settling' : p))}
           onReturned={() => setPhase((p) => (p === 'settling' ? 'menu' : p))}
@@ -224,10 +228,16 @@ function MenuOverlay(props: OverlayProps) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const hidePanel = leaving || (!isDesktop && !sheetOpen)
   const [logoReady, setLogoReady] = useState(false)
-  const onLogoReady = () => setLogoReady(true)
+  const onLogoReady = () => {
+    debugLog('logo ready')
+    setLogoReady(true)
+  }
   // The loading screen fades away once the 3D board and the logo have both drawn their first frame.
   useEffect(() => {
-    if (sceneReady && logoReady) dismissSplash()
+    if (sceneReady && logoReady) {
+      debugLog('both ready: hiding the loading screen')
+      dismissSplash()
+    }
   }, [sceneReady, logoReady])
   const hasMoves = useGameStore((s) => s.tree[ROOT].children.length > 0)
   const reset = useGameStore((s) => s.reset)

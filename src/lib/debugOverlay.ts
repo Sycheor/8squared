@@ -4,6 +4,12 @@
 // views' sizes and whether they're alive, and the saved settings. Without "?debug" this does nothing.
 
 const enabled = new URLSearchParams(location.search).has('debug')
+let sink: ((text: string) => void) | null = null
+
+/** Adds a line to the panel's log (does nothing without "?debug"). Used to mark startup steps. */
+export function debugLog(text: string) {
+  sink?.(text)
+}
 
 if (enabled) {
   const started = performance.now()
@@ -80,5 +86,6 @@ if (enabled) {
     ].join('\n')
     render()
   }, 1000)
+  sink = log
   log('debug panel on')
 }

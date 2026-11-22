@@ -6,6 +6,7 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import type { BloomEffect } from 'postprocessing'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { debugLog } from '../../lib/debugOverlay.ts'
 import { GLOW_SMOOTHING, MAX_DPR, SHADOW_MAP_SIZE } from '../../lib/device.ts'
 import { playSound } from '../../lib/sound.ts'
 import { useSettingsStore } from '../../store/settingsStore.ts'
@@ -106,6 +107,7 @@ function Scene(props: Props) {
   const theme = useTheme()
   const settings = useSettingsStore()
   const { gl, setDpr } = useThree()
+  useEffect(() => debugLog('3D scene loaded (models ready)'), [])
 
   // Auto quality. The settings say which effects you want; this steps down from there if the frame
   // rate drops, and stays there:
