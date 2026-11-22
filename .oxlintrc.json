@@ -10,7 +10,7 @@
       }
     ]
   },
-  "ignorePatterns": ["public/stockfish/**", "dist/**"],
+  "ignorePatterns": ["public/engine/**", "dist/**"],
   "overrides": [
     {
       "files": ["src/components/board3d/**"],

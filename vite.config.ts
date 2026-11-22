@@ -8,9 +8,10 @@ export default defineConfig({
   // The 3D menu (Three.js) is a ~285 KB gzipped chunk that loads separately, after the page shows.
   build: {
     chunkSizeWarningLimit: 1200,
-    // Built files go in /static/ (not Vite's usual /assets/). Safari on some iPhones had saved broken
-    // copies of files under /assets/ while they were marked "never changes", and kept using them;
-    // new addresses mean it has to download fresh copies.
-    assetsDir: 'static',
+    // Built files go in /files/. Their names change whenever their contents do, so vercel.json lets
+    // browsers keep them for good without ever re-checking. (Safari on iPhone failed to load files
+    // it re-checked with the server, leaving the page unstyled and white. The folder was renamed
+    // from /assets/ and /static/ so phones skip the copies they'd already saved under those names.)
+    assetsDir: 'files',
   },
 })

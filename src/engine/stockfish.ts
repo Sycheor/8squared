@@ -12,7 +12,7 @@ export type EngineLine = {
 
 /** The lite build: ~1.8 MB with a small neural network, and single-threaded, so it runs on any host
  *  without special server headers. (The full ~95 MB build was dropped to keep downloads small.) */
-const ENGINE_FILE = 'stockfish/stockfish-19-lite-single.js'
+const ENGINE_FILE = 'engine/stockfish-19-lite-single.js'
 const SEARCH_DEPTH = 20
 const LINE_COUNT = 3
 
