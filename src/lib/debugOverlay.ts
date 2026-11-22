@@ -76,7 +76,6 @@ if (enabled) {
       `middle of screen: ${describe(middle)}  bg=${middle ? getComputedStyle(middle).backgroundColor : '-'}`,
       `body bg=${getComputedStyle(document.body).backgroundColor}  css loaded=${document.styleSheets.length}`,
       `canvases: ${canvases.join(', ') || 'none'}`,
-      `boot=${localStorage.getItem('8squared-boot')} light=${localStorage.getItem('8squared-light-mode')}`,
       `settings: ${settings.slice(0, 220)}`,
     ].join('\n')
     render()

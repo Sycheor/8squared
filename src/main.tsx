@@ -1,5 +1,11 @@
 import './lib/debugOverlay.ts' // "?debug" in the address shows a diagnostics panel (for phones)
-import './lib/crashGuard.ts' // first: it may reset saved settings before anything reads them
+// An earlier version saved these two flags; they're no longer used, so tidy them away.
+try {
+  localStorage.removeItem('8squared-boot')
+  localStorage.removeItem('8squared-light-mode')
+} catch {
+  // storage blocked: nothing to tidy
+}
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'

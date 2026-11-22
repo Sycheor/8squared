@@ -6,7 +6,6 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import type { BloomEffect } from 'postprocessing'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { lightMode } from '../../lib/crashGuard.ts'
 import { GLOW_SMOOTHING, MAX_DPR, SHADOW_MAP_SIZE } from '../../lib/device.ts'
 import { playSound } from '../../lib/sound.ts'
 import { useSettingsStore } from '../../store/settingsStore.ts'
@@ -52,7 +51,7 @@ export default function MenuScene(props: Props) {
       frameloop={props.paused ? 'never' : 'always'}
       flat
       shadows="percentage"
-      dpr={[1, lightMode ? 1 : MAX_DPR]}
+      dpr={[1, MAX_DPR]}
       camera={{ fov: FOV, near: 0.1, far: 200, position: [0, 8, 10] }}
     >
       <Suspense fallback={null}>
@@ -111,8 +110,7 @@ function Scene(props: Props) {
   // Auto quality. The settings say which effects you want; this steps down from there if the frame
   // rate drops, and stays there:
   //   0 = everything on · 1 = no reflections · 2 = no glow either · 3 = also lower resolution
-  // A device whose last visit crashed starts at the lightest level (see crashGuard.ts).
-  const [level, setLevel] = useState(lightMode ? 3 : 0)
+  const [level, setLevel] = useState(0)
   const reflections = settings.reflections && level < 1
   const bloomOn = settings.bloom && level < 2
   useEffect(() => setDpr(level >= 3 ? 1 : Math.min(window.devicePixelRatio, MAX_DPR)), [level, setDpr])

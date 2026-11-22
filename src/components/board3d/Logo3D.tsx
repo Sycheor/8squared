@@ -5,7 +5,6 @@ import { Center, Environment, Lightformer, useGLTF } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
-import { lightMode } from '../../lib/crashGuard.ts'
 import { MAX_DPR } from '../../lib/device.ts'
 import { useTheme } from '../../themes/applyTheme.ts'
 // The model is imported, so its built name has a fingerprint: no stale saved copy can be reused.
@@ -51,7 +50,7 @@ export default function Logo3D({ paused = false, className = '', onReady }: Logo
     >
       <Canvas
         frameloop={paused ? 'never' : 'always'}
-        dpr={[1, lightMode ? 1 : MAX_DPR]}
+        dpr={[1, MAX_DPR]}
         camera={{ fov: 30, position: [0, 0, 3.6] }}
         gl={{ alpha: true, antialias: true }}
       >
