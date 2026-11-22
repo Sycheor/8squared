@@ -1,3 +1,4 @@
+import './lib/debugOverlay.ts' // "?debug" in the address shows a diagnostics panel (for phones)
 import './lib/crashGuard.ts' // first: it may reset saved settings before anything reads them
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
